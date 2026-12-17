@@ -5,7 +5,7 @@
 #ifndef A800_ESP32_CONFIG_H
 #define A800_ESP32_CONFIG_H
 
-#define FIRMWARE_VERSION "0.3.0"
+#define FIRMWARE_VERSION "0.3.1"
 
 /* 1 = image for the ESP-WORKS SD bootloader (ota_0 app). Set by
  * build.sh --bootloader. */
