@@ -1,295 +1,120 @@
-# a800
+# TTGO VGA32 Atari 800
 
-`a800` is a small, readable Atari 400/800, XL/XE, and partial 5200 (NTSC or PAL)
-emulator in C. Its flat
-source layout follows A8E (`6502.c`, `Antic.c`, `Gtia.c`, `Pokey.c`, `Pia.c`,
-and `AtariIo.c`), while the implementation is new code informed by Atari800's
-hardware organization and the Atari register model.
+An Atari 400/800 and XL/XE emulator for the **LILYGO TTGO VGA32 v1.4**
+(ESP32-WROVER, 4 MB PSRAM). Plug in a VGA monitor, a PS/2 keyboard and a
+microSD card, and it boots into an Atari. Current firmware: **0.3.0**.
 
-This is an early simplified emulator, not a replacement for Atari800. It is
-useful as a compact core to read and extend.
+It is a port of `a800`, a small and readable Atari emulator in C. For the
+emulator core, the desktop SDL2 build, WASMCART packaging and the validation
+tools, see the **[original a800 README](README-a800.md)**.
 
-## Implemented
+## Features
 
-- NMOS 6502 official instruction set, decimal mode, interrupts, indirect JMP
-  page-wrap behavior, stable undocumented read/modify/write and load/store
-  families, and undocumented NOP encodings
-- 400/800, XL/XE, and 5200 hardware/OS address maps; XL OS/BASIC/self-test
-  overlays and PORTB banking
-- selectable NTSC (default: 262 lines, 1.790 MHz, 59.92 Hz) or PAL (312
-  lines, 1.773 MHz, 49.86 Hz) timing, WSYNC, VCOUNT, GTIA PAL identification,
-  VBI NMI, practical display-list/playfield/character/PMG DMA stealing, and
-  cross-scanline accounting for instruction-boundary timing overruns
-- ANTIC display-list traversal, including monochrome, multicolor, and
-  double-width character modes, CHACTL, practical HSCROL/VSCROL, and
-  approximate bitmap-mode rendering
-- scanline DLI scheduling with per-line ANTIC/GTIA register and PMG DMA capture
-- GTIA color registers, modes 9/10/11 for ANTIC mode F, console/trigger input,
-  Atari800-derived default NTSC/PAL palettes, and an indexed 8-bit framebuffer
-- basic player/missile DMA or direct-GRAF rendering with positions, sizes,
-  two-bit missile shifters, VDELAY, fifth-player and multicolor priority mixing,
-  sticky collision latches, HITCLR, and latched joystick triggers
-- PIA joystick and PORTB registers
-- POKEY keyboard and SKCTL-controlled polynomial RANDOM register; AUDCTL-aware
-  15/64/1790 kHz and joined per-channel audio-divider and timer countdowns and
-  IRQ edges; CPU-synchronized register playback and sample buffering;
-  CPU-clocked pure-tone and reference-tap polynomial distortion/noise;
-  cycle-averaged output sampling; latched high-pass; volume-only audio; linear
-  four-bit channel-volume mixing with output headroom; and DC filtering
-- read-only ATR parsing, sector access, and an XL OS SIOV acceleration for
-  disk status and reads
-- segmented XEX loading with ordered INITAD execution and RUNAD handoff after
-  OS startup
-- raw or sparse ROM-XEX loading for OSA, OSB, XL/XE, and the 5200 OS/hardware
-  memory map
-- SDL2 video, audio, keyboard, joystick-key, and console-key frontend
-- optional WASMCART packaging of a XEX with framebuffer, audio, joystick,
-  console-button, and keyboard adapters
+- Atari XL, 800 OS-B or 800 OS-A, with BASIC on or off
+- ATR disk images (read-only) and XEX executables from microSD
+- 8 KB and 16 KB cartridges (`.rom`, `.car` types 1 and 2)
+- VGA video through FabGL, POKEY audio through the ESP32 DAC
+- PS/2 keyboard with US, Latin American Spanish, Italian and Brazilian ABNT2
+  layouts
+- Key mapper: assign any PC key to a key of the 800XL keyboard
+- PS/2 mouse as joystick 0
+- On-screen supervisor menu (F12) for disks, cartridges, reset and settings
+- NTSC by default; PAL is selectable but untested
 
-Important current limits: ANTIC/GTIA and DMA steals are scanline approximations
-rather than cycle-exact; precise scrolling fetch windows, serial SIO command
-transport at the POKEY bit level, Atari cartridge images, portable cross-build
-save states, and unstable undocumented CPU instructions are not implemented. WASMCART is a host
-package for the existing XEX loader, not emulation of an Atari cartridge.
-POKEY serial timing, analog-accurate DAC mixing, and fractional-cycle
-resampling remain approximations. The SDL frontend queues one audio block per
-emulated frame and starts playback after a small initial buffer, keeping POKEY
-register writes synchronized without generating future audio. The SIOV
-acceleration lets the stock XL OS boot compatible ATR images without bit-level
-serial emulation.
-Display-list state, playfield data, colors, character-base, player/missile
-data, and collisions now advance one scanline at a time. Register changes
-within a scanline are still approximated at its ending boundary.
+## Hardware
 
-### Reference audit priorities
+- LILYGO TTGO VGA32 v1.4
+- VGA monitor
+- PS/2 keyboard, and optionally a PS/2 mouse
+- microSD card (FAT)
+- Speaker or headphones on the board's audio output
 
-A focused comparison with Atari800, A8E, and the local hardware reference
-identified compatibility improvements while retaining the flat, small
-implementation. The ANTIC pass now honors display-list DMA enable, advances
-the display list live rather than predicting DLI lines at frame start, wraps
-playfield DMA within 4 KiB, promotes and clips horizontal-scroll fetches,
-handles vertical-scroll entry and exit rows, and applies GTIA modes 9, 10, and
-11 to ANTIC character modes 2/3 as well as mode F.
+Pin assignments are in [`config.h`](esp32/TTGO-VGA32-A800/config.h).
 
-The remaining priorities, in recommended order, are:
+## SD card
 
-1. Turn the representative XEX set used during development into a repeatable
-   regression corpus. Extend validation beyond the current blank-frame check
-   with selected-frame hashes or reference captures, plus audio sample-count,
-   peak, and transition summaries. Cover NTSC and PAL where applicable before
-   removing or substantially rewriting implemented behavior.
-2. Refine CPU/ANTIC timing beyond the current scanline DMA budget and
-   instruction-overrun carry;
-   page-crossing penalties, stable undocumented opcode families,
-   playfield/character/PMG steals, and master-clock advancement during CPU
-   pauses are implemented. Memory-refresh steals are omitted until their fixed
-   within-scanline placement can be represented without distorting DLI timing.
-3. Refine POKEY serial timing and analog mixing beyond the current per-channel
-   timer IRQs, CPU-synchronized writes, reference polynomial phases,
-   joined-channel handling, high-pass latches, and linear volume response.
-4. Model same-scanline player/missile repositioning and shift-register
-   retrigger behavior only when a compatibility test demonstrates a need; the
-   current sample set does not justify a raster-event subsystem yet.
+ROMs are not included. Lay out the card like this:
 
-Lower-priority subsystems such as cartridges, portable save states, and bit-level SIO
-should remain separate additions rather than enlarging the core preemptively.
-
-### Potential simplifications
-
-The following implemented features are candidates for simplification if a
-larger automated program corpus and focused hardware tests show no meaningful
-compatibility loss. They should not be removed based only on the current small
-sample set:
-
-- The synchronized POKEY sample buffer is sized for 8192 samples even though
-  the frontend normally drains it every frame. A 2048- or 4096-sample buffer
-  would reduce each machine instance by 8-12 KiB if underrun and XEX-handoff
-  tests confirm that the additional capacity is never needed.
-- POKEY currently drains its contiguous sample buffer with `memmove`. A small
-  ring buffer would avoid that copy, but adds indices and wrap handling; keep
-  the linear buffer unless profiling shows the frame-sized copy matters.
-- `audio_phase[]` now stores integral CPU-cycle countdowns and could become an
-  integer array. Likewise, the output-sample accumulator could use fixed-point
-  integer arithmetic for deterministic NTSC/PAL sample counts without doubles.
-- Add focused producer/consumer tests for the number of samples generated by
-  one NTSC and PAL frame before simplifying the POKEY buffer or sample clock.
-- Per-channel POKEY timer countdowns could use calculated absolute deadlines if
-  timer IRQ tests confirm identical STIMER, AUDCTL, and AUDF behavior.
-- Cross-scanline CPU overrun debt could be folded into the scanline DMA budget
-  if timing-sensitive display-list and interrupt tests do not distinguish it.
-- GTIA modes 9, 10, and 11 on ANTIC character modes 2/3 could be excluded behind
-  a build option if a broad software corpus never uses the combination.
-- Stable undocumented 6502 opcodes are already optional through
-  `A800_UNDOCUMENTED_OPCODES`; a strictly minimal build can disable them, and
-  they could eventually be removed if opcode tracing finds no users.
-
-Live display-list processing, display-list DMA gating, 4 KiB ANTIC wrapping,
-basic GTIA priority/collisions, and correct BASIC/XEX startup are not current
-simplification candidates because they fixed demonstrated behavior. Any
-simplification should be measured with `a800-validate`, targeted unit tests,
-screen comparisons, and audio traces before and after the change.
-
-## Build
-
-Requirements: a C99 compiler, CMake 3.16+, and SDL2 development files.
-
-```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build
-ctest --test-dir build --output-on-failure
+```text
+/atari/
+├── roms/
+│   ├── ATARIXL.ROM     16 KB XL/XE OS
+│   ├── ATARIBAS.ROM     8 KB BASIC (optional)
+│   ├── ATARIOSB.ROM    10 KB 800 OS-B (optional)
+│   └── ATARIOSA.ROM    10 KB 800 OS-A (optional)
+├── autorun.txt         optional: name of an ATR or XEX to boot
+└── ...                 your .atr, .xex, .rom and .car files, subfolders allowed
 ```
 
-For a headless core-only build, which needs no SDL:
+If the XL OS is missing, the firmware tries OS-B (and XL if a selected 800 OS
+is missing). The last mounted disk is remembered; `autorun.txt` is used when
+there is none.
+
+## Build and flash
+
+Requirements:
+
+- [`arduino-cli`](https://arduino.github.io/arduino-cli/)
+- `esp32:esp32` core **2.0.17** (FabGL does not build on core 3.x)
+- **FabGL 1.0.9** library
 
 ```sh
-cmake -S . -B build-core -DA800_BUILD_SDL=OFF
-cmake --build build-core
-ctest --test-dir build-core --output-on-failure
+esp32/TTGO-VGA32-A800/build.sh                 # compile only
+esp32/TTGO-VGA32-A800/build.sh /dev/ttyACM0    # compile and flash
 ```
 
-Stable undocumented NMOS 6502 opcodes are enabled by default. They can be
-excluded for a strictly documented instruction set with
-`-DA800_UNDOCUMENTED_OPCODES=OFF`.
+**Take the microSD card out while flashing.** The card holds GPIO2 high and
+the ESP32 fails with `Wrong boot mode (0xa)`. Put it back afterwards and press
+reset.
 
-BASIC, NTSC, PAL, and XEX screen-editor initialization are enabled by default.
-Diagnostic save states are disabled by default. Minimal or diagnostic builds can
-use `-DA800_BASIC=OFF`, `-DA800_NTSC=OFF`, or `-DA800_PAL=OFF`; these define
-`NO_BASIC`, `NO_NTSC`, or `NO_PAL` for the core. At least one video standard
-must remain enabled. A no-BASIC build removes `-b`, `--basic`, and
-`--basic-rom`; a single-standard build removes both runtime video-selection
-options because there is no alternative standard to select. Use
-`-DA800_SAVE_STATE=ON` to compile `State.c` and enable F6/F7, `--state`, and
-`--load-state`. Use `-DA800_OPEN_EDITOR=OFF` to omit the pre-XEX `E:` open for
-programs known not to depend on the normal OS editor setup.
+Logs, including the frame rate, are on the serial port at 115200 baud.
 
-## Run
+## Controls
 
-Provide a supported raw OS ROM dump or a sparse image made by `rom2xex.py`
-(ROMs are not included):
-
-- `ATARIOSA.ROM` / `ATARIOSB.ROM` — 10 KiB 400/800 OS
-- `ATARIXL.ROM` — 16 KiB XL/XE OS
-- `5200.ROM` — 2 KiB 5200 OS
-- `ATARIBAS.ROM` — optional 8 KiB BASIC ROM, loaded only with `-b`
-
-```sh
-./build/a800
-./build/a800 --pal            # select PAL; NTSC is the default
-./build/a800 --ntsc           # explicitly select NTSC
-./build/a800 -b
-./build/a800 game.atr
-./build/a800 program.xex
-./build/a800 -b --os path/to/ATARIXL.ROM --basic-rom path/to/ATARIBAS.ROM
-./build/a800 --load-state saved.state # with A800_SAVE_STATE=ON
-./build/a800 --os OSA.XEX
-./build/a800 --os 5200-OS.XEX
-```
-
-When BASIC support is compiled in, it remains disabled without `-b`. XEX
-startup performs the XL
-OS initialization needed by programs, and the BASIC ROM is not read even when
-it exists. The no-BASIC boot pulses OPTION while the OS samples the console
-keys, and the XEX loader supplies the normal XL OS character-base default
-without depending on BASIC startup. XEX startup transfers control while the
-CPU is still executing OS code, disables the BASIC bank at handoff, and
-temporarily holds OPTION for executables that invoke the XL warm-start path.
-During that launch window, a warm start with a RAM `DOSINI` hook transfers to
-the hook directly; this is a compact substitute for Atari800's virtual
-boot-device loader. BASIC
-code is not executed and `READY` is not displayed while launching a XEX.
-Atari BASIC is available only with the XL/XE machine profile. See
-[ROM2XEX.md](ROM2XEX.md) for the sparse ROM format, safe omission flags, and
-the current 5200 scope.
-
-Controls: arrows are joystick directions, Left/Right Alt is fire, F2/F3/F4
-are OPTION/SELECT/START, F5 resets, and F8 is BREAK. In a save-state build, F6
-saves a diagnostic snapshot and F7 restores it. The default snapshot is
-`a800.state`; `--state FILE` selects another F6/F7 slot. Normal letter, number,
-punctuation, Return, Space, Backspace, Escape, Tab, Shift, and Control input is
-mapped to the Atari keyboard matrix and POKEY registers.
-
-## Source map
-
-| File | Responsibility |
+| Input | Atari |
 | --- | --- |
-| `6502.c` | CPU execution and interrupts |
-| `Antic.c` | NTSC/PAL frame timing and display-list renderer |
-| `Gtia.c` | colors and console/trigger registers |
-| `Palette.h` | generated default NTSC/PAL RGB tables |
-| `Pokey.c` | keyboard, timers, random source, and audio |
-| `Pia.c` | joystick and XL memory-control ports |
-| `AtariIo.c` | ROM, ATR/SIOV, and segmented XEX loading |
-| `Atari.c` | machine wiring and memory map |
-| `State.c` | optional same-build diagnostic snapshots |
-| `A800.c` | SDL2 application |
-| `wasmcart_main.c` | optional WASMCART framebuffer, audio, and input adapter |
-| `rom2xex.py` | OSA/OSB/XL/5200 raw-ROM to sparse ROM-XEX converter |
+| Arrow keys | Joystick 0 |
+| Alt (left Alt only on non-US layouts) | Fire |
+| Mouse movement / either button | Joystick 0 / fire |
+| F2 | OPTION |
+| F3 or F11 | SELECT |
+| F4 or F10 | START |
+| F5 | Cold reset |
+| F8 | BREAK |
+| F12 | Open or close the supervisor menu |
 
-The hardware-named files are intentionally retained even when small. Merging
-`Gtia.c` into `Antic.c`, or folding `Pia.c`/`Pokey.c` into `Atari.c`, would mix
-register-device behavior with the scanline scheduler and memory bus. The
-current boundaries match the requested A8E-style layout and leave room for the
-remaining behavior without requiring additional source files.
+A PC key assigned in the Key mapper types its Atari key instead of the default
+above.
 
-## WASMCART
+## Supervisor menu
 
-An optional Emscripten adapter packages a XEX and the XL OS ROM as a WASMCART
-`.wasc` file, with the BASIC ROM included only when `-b` is given. It reuses the
-normal in-memory XEX loader and keeps WASMCART-specific code out of the native
-core build:
+Press **F12**. The emulator pauses and the menu opens; move with the arrow
+keys, select with Enter, go back with Esc.
 
-```sh
-python3 xex2wasc.py game.xex game.wasc "Game name"
-python3 xex2wasc.py --pal game.xex game-pal.wasc "Game name"
-python3 xex2wasc.py -b game.xex game-with-basic.wasc "Game name"
-python3 xex2wasc.py --no-open-editor game.xex game-small.wasc "Game name"
-python3 xex2wasc.py --os OS.XEX game.xex game-romxex.wasc "Game name"
-```
+| Screen | What it does |
+| --- | --- |
+| **Disks** | Browse `/atari` and mount an ATR or XEX, or eject D1: |
+| **Cartridge** | Insert a `.rom` or `.car`, or remove the cartridge |
+| **Reset** | Warm or cold reset |
+| **Setup** | OS, BASIC, NTSC/PAL, keyboard layout and the Key mapper; saved in flash |
+| **About** | Firmware version, machine, media, free memory and frame rate |
+| **Resume** | Return to the Atari |
 
-See [WASMCART.md](WASMCART.md) for prerequisites, assets, and exported devices.
+## Repository layout
 
-## Validation utility
+| Path | Contents |
+| --- | --- |
+| `esp32/TTGO-VGA32-A800/` | Arduino sketch: board HAL, supervisor UI, host tests |
+| `*.c`, `*.h` (root) | Shared a800 emulator core, desktop frontend and tools |
+| `tests/` | Core tests |
+| `docs/` | Design and planning notes |
 
-The build also produces `a800-validate`, a headless replacement for the small
-one-off boot and framebuffer probes used during development. It reports CPU,
-banking, ANTIC, GTIA, POKEY audio/control registers, and framebuffer state. It
-can run for an emulated duration and save the final frame as a dependency-free
-binary portable pixmap (PPM):
+## More documentation
 
-```sh
-./build/a800-validate --basic --frames 180
-./build/a800-validate --frames 300 program.xex
-./build/a800-validate --seconds 5 --output frame.ppm program.xex
-./build/a800-validate --seconds 8 --start-frame 200 game.xex
-./build/a800-validate --frames 300 --output frame.ppm disk.atr
-./build/a800-validate --pal --frames 180
-./build/a800-validate --load-state saved.state --frames 120
-```
+- [Original a800 README](README-a800.md): core, desktop build, validation
+- [ROM2XEX.md](ROM2XEX.md): sparse ROM-XEX format
+- [WASMCART.md](WASMCART.md): WASMCART packaging
 
-Use `--os` and `--basic-rom` to select ROM files. The utility returns failure
-for invalid arguments or ROM/media/output errors. A completed capture returns
-1 when every framebuffer pixel has the same color and 0 when the frame contains
-more than one color, making the command directly usable in automated program
-smoke tests. When the frame is blank (a single color), a file requested with
-`--output` is not written. `--xex-frame N` overrides the default frame-85 XEX
-handoff; `--start-frame N` presses START for one frame; and `--trace-audio`
-reports POKEY register changes. The blank-frame result is a smoke test, not a
-complete visual regression check; the regression-corpus priority above is
-intended to cover nonblank-but-incorrect output.
+## License
 
-## Diagnostic snapshots
-
-Save-state support must be enabled with `-DA800_SAVE_STATE=ON`. Snapshots are
-intended to make intermittent emulator bugs reproducible. They
-capture the complete core, mounted disk image, and pending XEX data, but omit
-SDL/WASMCART host state and discard already-buffered audio samples when loaded.
-They include a format version and build-feature checks, but are deliberately
-same-build diagnostic files rather than a portable, compatibility-stable save
-format. Use F6/F7 in `a800`, or load a captured state headlessly with
-`a800-validate --load-state FILE`.
-
-## Provenance
-
-The simplified emulator core was written independently. It does not copy A8E
-source code. Atari800 was used as an architectural and behavioral reference,
-especially for CPU, memory, ANTIC, GTIA, POKEY, and PIA behavior.
+GNU GPL v2. See [LICENSE](LICENSE).
