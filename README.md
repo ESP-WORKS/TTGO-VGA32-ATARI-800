@@ -115,6 +115,25 @@ keys, select with Enter, go back with Esc.
 - [ROM2XEX.md](ROM2XEX.md): sparse ROM-XEX format
 - [WASMCART.md](WASMCART.md): WASMCART packaging
 
+## ⚠️ Vibe Coding Alert
+
+Full transparency: this port was built by an ESP32 hobbyist working with AI coding assistants, not a professional embedded/C++ developer. If you're an experienced embedded engineer, you might look at this codebase and wince. That's okay.
+
+The goal here was to scratch an itch — get an Atari 800 emulator running on cheap VGA32 hardware — and learn along the way. The code works, but it's likely missing patterns, optimizations, or elegance that only years of embedded/C++ experience can provide.
+
+This is where you come in. If you see something that makes you cringe, please consider contributing rather than just closing the tab. This is open source specifically because human expertise is irreplaceable. Whether it's refactoring, better error handling, cycle-accuracy fixes, or architectural guidance — PRs and issues are welcome.
+
+Think of it as a chance to mentor an AI-assisted developer through code review. We all benefit when experienced developers share their knowledge.
+
+## Credits
+
+- **Reinaldo Torres / CoCo Byte Club** — ESP32 port — [reyco2000@cocobyte.club](mailto:reyco2000@cocobyte.club)
+- **Don Mahurin** — the original [a800](README-a800.md) emulator
+- **[Atari800](https://atari800.github.io/)** — architectural and behavioral reference for a800, and source of its default palettes
+- **A8E** — the flat source layout a800 follows
+- **Claude Code (Anthropic)** — co-development of the ESP32 port
+- **Fabrizio Di Vittorio** — [FabGL](http://www.fabgl.com/) VGA / PS/2 library
+
 ## License
 
 GNU GPL v2. See [LICENSE](LICENSE).
