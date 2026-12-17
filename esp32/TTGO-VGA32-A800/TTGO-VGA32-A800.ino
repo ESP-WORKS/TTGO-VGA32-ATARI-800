@@ -2,6 +2,9 @@
  * DAC1 audio and ROM/media files from microSD. Build with build.sh, which
  * copies the shared core into src/core and sets the core build options. */
 #include "config.h"
+#if A800_BOOTLOADER
+#include "esp_partition.h"
+#endif
 #include "src/hal/hal.h"
 #include "src/ui/keymap.h"
 #include "src/ui/osd.h"
@@ -260,6 +263,14 @@ static void run_bench(void) {
 #endif
 
 void setup() {
+#if A800_BOOTLOADER
+  /* With otadata erased the next reset, including a crash or a halt(), goes
+   * back to the SD bootloader in the factory partition. */
+  const esp_partition_t *otadata = esp_partition_find_first(
+      ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_OTA, NULL);
+  if (otadata)
+    esp_partition_erase_range(otadata, 0, otadata->size);
+#endif
   Serial.begin(115200);
   Serial.printf("a800 TTGO VGA32 %s, Atari %u bytes, heap %u, PSRAM %u\n",
                 FIRMWARE_VERSION, (unsigned)sizeof(*atari),
