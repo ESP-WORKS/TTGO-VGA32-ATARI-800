@@ -15,3 +15,5 @@ __pycache__/
 esp32/TTGO-VGA32-A800/src/core/
 esp32/TTGO-VGA32-A800/build/
 .superpowers/
+
+/docs/superpowers/
