@@ -157,4 +157,4 @@ Think of it as a chance to mentor an AI-assisted developer through code review. 
 
 ## License
 
-GNU GPL v2. See [LICENSE](LICENSE).
+GNU GPL v3. See [LICENSE](LICENSE).
