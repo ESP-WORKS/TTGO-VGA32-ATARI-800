@@ -2,7 +2,7 @@
 
 An Atari 400/800 and XL/XE emulator for the **LILYGO TTGO VGA32 v1.4**
 (ESP32-WROVER, 4 MB PSRAM). Plug in a VGA monitor, a PS/2 keyboard and a
-microSD card, and it boots into an Atari. Current firmware: **0.3.0**.
+microSD card, and it boots into an Atari. Current firmware: **0.3.1**.
 
 It is a port of `a800`, a small and readable Atari emulator in C. For the
 emulator core, the desktop SDL2 build, WASMCART packaging and the validation
