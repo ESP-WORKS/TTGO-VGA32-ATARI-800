@@ -69,6 +69,27 @@ reset.
 
 Logs, including the frame rate, are on the serial port at 115200 baud.
 
+## SD bootloader
+
+The firmware can run under the
+[ESP-WORKS ESP32 Bootloader](https://github.com/ESP-WORKS/ESP32_Bootloader),
+which keeps several emulators on one SD card and flashes the one you pick.
+
+1. Install the bootloader on the board, following its README.
+2. Build the image for it:
+
+   ```sh
+   esp32/TTGO-VGA32-A800/build.sh --bootloader
+   ```
+
+3. Copy `esp32/TTGO-VGA32-A800/build/sd/ATARI800/` (it holds `firmware.bin` and
+   `version.txt`) to the root of the card, next to the `/atari/` folder.
+4. Pick **ATARI800** in the bootloader menu.
+
+This build erases `otadata` when it starts, so every reset goes through the
+bootloader: wait for its countdown to return to the Atari, or press a key for
+its menu. Use the normal build if you flash the Atari firmware on its own.
+
 ## Controls
 
 | Input | Atari |

@@ -7,6 +7,12 @@
 
 #define FIRMWARE_VERSION "0.3.0"
 
+/* 1 = image for the ESP-WORKS SD bootloader (ota_0 app). Set by
+ * build.sh --bootloader. */
+#ifndef A800_BOOTLOADER
+#define A800_BOOTLOADER 0
+#endif
+
 /* VGA resistor DAC, 2 bits per channel (FabGL's TTGO defaults). */
 #define PIN_VGA_R0 21
 #define PIN_VGA_R1 22
